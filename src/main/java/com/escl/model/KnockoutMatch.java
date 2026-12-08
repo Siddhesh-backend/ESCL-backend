@@ -19,6 +19,7 @@ public class KnockoutMatch {
     private LocalDate matchDate;
     private String venue;
     private Long nextMatchId;
+    @Column(name = "next_match_slot") private String nextMatchSlot;
     public Long getId(){return id;} public String getSeason(){return season;} public void setSeason(String v){season=v;}
     public String getRoundName(){return roundName;} public void setRoundName(String v){roundName=v;}
     public Integer getMatchNumber(){return matchNumber;} public void setMatchNumber(Integer v){matchNumber=v;}
@@ -30,4 +31,5 @@ public class KnockoutMatch {
     public LocalDate getMatchDate(){return matchDate;} public void setMatchDate(LocalDate v){matchDate=v;}
     public String getVenue(){return venue;} public void setVenue(String v){venue=v;}
     public Long getNextMatchId(){return nextMatchId;} public void setNextMatchId(Long v){nextMatchId=v;}
+    public String getNextMatchSlot(){return nextMatchSlot;} public void setNextMatchSlot(String v){nextMatchSlot=v;}
 }
