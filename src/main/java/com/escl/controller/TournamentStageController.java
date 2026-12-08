@@ -85,11 +85,12 @@ public class TournamentStageController {
         String previousName=value.getTeamName();
         if (request.getTeamName()!=null && !request.getTeamName().isBlank()) {
             value.setTeamName(request.getTeamName());
-            for (GroupStageMatch match : groupMatches.findByGroupId(value.getGroupId())) {
+            List<GroupStageMatch> teamMatches = groupMatches.findByGroupId(value.getGroupId());
+            for (GroupStageMatch match : teamMatches) {
                 if (match.getTeam1Name().equalsIgnoreCase(previousName)) match.setTeam1Name(request.getTeamName());
                 if (match.getTeam2Name().equalsIgnoreCase(previousName)) match.setTeam2Name(request.getTeamName());
             }
-            groupMatches.saveAll(groupMatches.findByGroupId(value.getGroupId()));
+            groupMatches.saveAll(teamMatches);
         }
         value.setPosition(request.getPosition()); value.setMatchesPlayed(request.getMatchesPlayed()); value.setWon(request.getWon());
         value.setLost(request.getLost()); value.setTie(request.getTie()); value.setNoResult(request.getNoResult());
