@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Comparator;
 
 @RestController
 @RequestMapping("/tournament-stages")
@@ -14,9 +15,10 @@ public class TournamentStageController {
     private final TournamentGroupRepository groups;
     private final GroupTeamStandingRepository standings;
     private final KnockoutMatchRepository knockout;
+    private final GroupStageMatchRepository groupMatches;
     public TournamentStageController(TournamentStageSettingsRepository settings, TournamentGroupRepository groups,
-            GroupTeamStandingRepository standings, KnockoutMatchRepository knockout) {
-        this.settings=settings; this.groups=groups; this.standings=standings; this.knockout=knockout;
+            GroupTeamStandingRepository standings, KnockoutMatchRepository knockout, GroupStageMatchRepository groupMatches) {
+        this.settings=settings; this.groups=groups; this.standings=standings; this.knockout=knockout; this.groupMatches=groupMatches;
     }
 
     @GetMapping("/settings")
@@ -83,6 +85,124 @@ public class TournamentStageController {
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGroupTeam(@PathVariable Long id) { standings.delete(standings.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Group team not found"))); }
+
+    @GetMapping("/groups/{groupId}/matches")
+    public List<GroupStageMatch> getGroupMatches(@PathVariable Long groupId) {
+        return groupMatches.findByGroupId(groupId);
+    }
+
+    @PostMapping("/groups/{groupId}/matches")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GroupStageMatch createGroupMatch(@PathVariable Long groupId, @RequestBody GroupStageMatch request) {
+        validateGroupMatch(groupId, request);
+        request.setGroupId(groupId);
+        GroupStageMatch saved = groupMatches.save(request);
+        recalculateGroup(groupId);
+        return saved;
+    }
+
+    @PutMapping("/matches/{id}")
+    public GroupStageMatch updateGroupMatch(@PathVariable Long id, @RequestBody GroupStageMatch request) {
+        GroupStageMatch value = groupMatches.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group match not found"));
+        validateGroupMatch(value.getGroupId(), request);
+        value.setMatchTitle(request.getMatchTitle()); value.setTeam1Name(request.getTeam1Name());
+        value.setTeam2Name(request.getTeam2Name()); value.setTeam1Runs(request.getTeam1Runs());
+        value.setTeam2Runs(request.getTeam2Runs()); value.setTeam1Balls(request.getTeam1Balls());
+        value.setTeam2Balls(request.getTeam2Balls()); value.setNoResult(request.isNoResult());
+        GroupStageMatch saved = groupMatches.save(value);
+        recalculateGroup(value.getGroupId());
+        return saved;
+    }
+
+    @DeleteMapping("/matches/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGroupMatch(@PathVariable Long id) {
+        GroupStageMatch value = groupMatches.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group match not found"));
+        Long groupId = value.getGroupId();
+        groupMatches.delete(value);
+        recalculateGroup(groupId);
+    }
+
+    private void validateGroupMatch(Long groupId, GroupStageMatch match) {
+        if (!groups.existsById(groupId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found");
+        if (match.getTeam1Name() == null || match.getTeam1Name().isBlank()
+                || match.getTeam2Name() == null || match.getTeam2Name().isBlank()
+                || match.getTeam1Name().equalsIgnoreCase(match.getTeam2Name()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Two different team names are required");
+        boolean team1Exists = standings.existsByGroupIdAndTeamNameIgnoreCase(groupId, match.getTeam1Name());
+        boolean team2Exists = standings.existsByGroupIdAndTeamNameIgnoreCase(groupId, match.getTeam2Name());
+        if (!team1Exists || !team2Exists) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Both teams must be added to this group first");
+        if (match.getTeam1Runs() < 0 || match.getTeam2Runs() < 0 || match.getTeam1Balls() < 0 || match.getTeam2Balls() < 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Scores and balls cannot be negative");
+        if (!match.isNoResult() && (match.getTeam1Balls() == 0 || match.getTeam2Balls() == 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Completed matches require balls faced for both innings");
+    }
+
+    private void recalculateGroup(Long groupId) {
+        List<GroupTeamStanding> rows = standings.findByGroupIdOrderByPositionAscPointsDesc(groupId);
+        TournamentGroup group = groups.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found"));
+        TournamentStageSettings rules = settings.findBySeason(group.getSeason()).orElseGet(() -> {
+            TournamentStageSettings defaults = new TournamentStageSettings(); defaults.setSeason(group.getSeason()); return defaults;
+        });
+        for (GroupTeamStanding row : rows) {
+            row.setPosition(0); row.setMatchesPlayed(0); row.setWon(0); row.setLost(0);
+            row.setTie(0); row.setNoResult(0); row.setNetRunRate(0);
+            row.setTotalRunsScored(0); row.setTotalRunsConceded(0);
+            row.setTotalBallsFaced(0); row.setTotalBallsBowled(0);
+            if (!row.isManualOverride()) row.setPoints(0);
+        }
+        for (GroupStageMatch match : groupMatches.findByGroupId(groupId)) {
+            GroupTeamStanding first = findTeam(rows, match.getTeam1Name());
+            GroupTeamStanding second = findTeam(rows, match.getTeam2Name());
+            if (first == null || second == null) continue;
+            first.setMatchesPlayed(first.getMatchesPlayed()+1); second.setMatchesPlayed(second.getMatchesPlayed()+1);
+            if (match.isNoResult()) {
+                first.setNoResult(first.getNoResult()+1); second.setNoResult(second.getNoResult()+1);
+                if (!first.isManualOverride()) first.setPoints(first.getPoints()+rules.getNoResultPoints());
+                if (!second.isManualOverride()) second.setPoints(second.getPoints()+rules.getNoResultPoints());
+                continue;
+            }
+            first.setTotalRunsScored(first.getTotalRunsScored()+match.getTeam1Runs());
+            first.setTotalRunsConceded(first.getTotalRunsConceded()+match.getTeam2Runs());
+            first.setTotalBallsFaced(first.getTotalBallsFaced()+match.getTeam1Balls());
+            first.setTotalBallsBowled(first.getTotalBallsBowled()+match.getTeam2Balls());
+            second.setTotalRunsScored(second.getTotalRunsScored()+match.getTeam2Runs());
+            second.setTotalRunsConceded(second.getTotalRunsConceded()+match.getTeam1Runs());
+            second.setTotalBallsFaced(second.getTotalBallsFaced()+match.getTeam2Balls());
+            second.setTotalBallsBowled(second.getTotalBallsBowled()+match.getTeam1Balls());
+            if (match.getTeam1Runs()==match.getTeam2Runs()) {
+                first.setTie(first.getTie()+1); second.setTie(second.getTie()+1);
+                if (!first.isManualOverride()) first.setPoints(first.getPoints()+rules.getTiePoints());
+                if (!second.isManualOverride()) second.setPoints(second.getPoints()+rules.getTiePoints());
+            } else if (match.getTeam1Runs()>match.getTeam2Runs()) {
+                first.setWon(first.getWon()+1); second.setLost(second.getLost()+1);
+                if (!first.isManualOverride()) first.setPoints(first.getPoints()+rules.getWinPoints());
+                if (!second.isManualOverride()) second.setPoints(second.getPoints()+rules.getLossPoints());
+            } else {
+                second.setWon(second.getWon()+1); first.setLost(first.getLost()+1);
+                if (!second.isManualOverride()) second.setPoints(second.getPoints()+rules.getWinPoints());
+                if (!first.isManualOverride()) first.setPoints(first.getPoints()+rules.getLossPoints());
+            }
+        }
+        for (GroupTeamStanding row : rows) {
+            if (row.getTotalBallsFaced()>0 && row.getTotalBallsBowled()>0) {
+                double scoredRate = row.getTotalRunsScored() / (row.getTotalBallsFaced()/6.0);
+                double concededRate = row.getTotalRunsConceded() / (row.getTotalBallsBowled()/6.0);
+                row.setNetRunRate(Math.round((scoredRate-concededRate)*1000.0)/1000.0);
+            }
+        }
+        rows.sort(Comparator.comparingInt(GroupTeamStanding::getPoints).reversed()
+                .thenComparing(Comparator.comparingDouble(GroupTeamStanding::getNetRunRate).reversed()));
+        for (int i=0;i<rows.size();i++) rows.get(i).setPosition(i+1);
+        standings.saveAll(rows);
+    }
+
+    private GroupTeamStanding findTeam(List<GroupTeamStanding> rows, String name) {
+        return rows.stream().filter(row -> row.getTeamName().equalsIgnoreCase(name)).findFirst().orElse(null);
+    }
 
     @GetMapping("/knockout/matches")
     public List<KnockoutMatch> getKnockoutMatches(@RequestParam String season) { return knockout.findBySeasonOrderByRoundNameAscMatchNumberAsc(season); }
