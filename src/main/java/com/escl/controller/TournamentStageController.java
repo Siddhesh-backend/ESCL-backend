@@ -35,7 +35,9 @@ public class TournamentStageController {
         TournamentStageSettings value=settings.findBySeason(request.getSeason()).orElseGet(TournamentStageSettings::new);
         value.setSeason(request.getSeason()); value.setWinPoints(request.getWinPoints()); value.setTiePoints(request.getTiePoints());
         value.setNoResultPoints(request.getNoResultPoints()); value.setLossPoints(request.getLossPoints());
-        TournamentStageSettings saved = settings.save(value);\n        for (TournamentGroup group : groups.findBySeasonOrderByGroupNameAsc(saved.getSeason())) recalculateGroup(group.getId());\n        return saved;
+        TournamentStageSettings saved = settings.save(value);
+        for (TournamentGroup group : groups.findBySeasonOrderByGroupNameAsc(saved.getSeason())) recalculateGroup(group.getId());
+        return saved;
     }
 
     @GetMapping("/groups")
@@ -58,7 +60,8 @@ public class TournamentStageController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGroup(@PathVariable Long id) {
         if (!groups.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Group not found");
-        groupMatches.deleteAll(groupMatches.findByGroupId(id));\n        standings.deleteAll(standings.findByGroupIdOrderByPositionAscPointsDesc(id)); groups.deleteById(id);
+        groupMatches.deleteAll(groupMatches.findByGroupId(id));
+        standings.deleteAll(standings.findByGroupIdOrderByPositionAscPointsDesc(id)); groups.deleteById(id);
     }
 
     @GetMapping("/groups/{groupId}/teams")
