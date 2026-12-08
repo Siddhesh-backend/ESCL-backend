@@ -216,11 +216,35 @@ public class TournamentStageController {
     @PutMapping("/knockout/matches/{id}")
     public KnockoutMatch updateKnockoutMatch(@PathVariable Long id,@RequestBody KnockoutMatch request) {
         KnockoutMatch value=knockout.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Knockout match not found"));
+        String previousWinner=value.getWinner();
         value.setRoundName(request.getRoundName()); value.setMatchNumber(request.getMatchNumber());
         value.setTeam1Name(request.getTeam1Name()); value.setTeam2Name(request.getTeam2Name());
         value.setTeam1Score(request.getTeam1Score()); value.setTeam2Score(request.getTeam2Score());
-        value.setWinner(request.getWinner()); value.setMatchDate(request.getMatchDate()); value.setVenue(request.getVenue()); value.setNextMatchId(request.getNextMatchId());
-        return knockout.save(value);
+        if (request.getWinner()!=null && !request.getWinner().isBlank()
+                && !(request.getWinner().equalsIgnoreCase(request.getTeam1Name()==null?"":request.getTeam1Name())
+                || request.getWinner().equalsIgnoreCase(request.getTeam2Name()==null?"":request.getTeam2Name())))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Winner must be one of the participating teams");
+        value.setWinner(request.getWinner()); value.setMatchDate(request.getMatchDate()); value.setVenue(request.getVenue());
+        value.setNextMatchId(request.getNextMatchId()); value.setNextMatchSlot(request.getNextMatchSlot());
+        if (value.getNextMatchSlot()!=null && !value.getNextMatchSlot().equalsIgnoreCase("TEAM1") && !value.getNextMatchSlot().equalsIgnoreCase("TEAM2"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Next match slot must be TEAM1 or TEAM2");
+        KnockoutMatch saved=knockout.save(value);
+        if (saved.getNextMatchId()!=null) {
+            KnockoutMatch next=knockout.findById(saved.getNextMatchId())
+                    .orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST,"Next knockout match not found"));
+            String slot=saved.getNextMatchSlot();
+            if (slot!=null) {
+                if ("TEAM1".equalsIgnoreCase(slot)) {
+                    if (previousWinner!=null && previousWinner.equalsIgnoreCase(next.getTeam1Name()==null?"":next.getTeam1Name())) next.setTeam1Name(null);
+                    if (saved.getWinner()!=null && !saved.getWinner().isBlank()) next.setTeam1Name(saved.getWinner());
+                } else {
+                    if (previousWinner!=null && previousWinner.equalsIgnoreCase(next.getTeam2Name()==null?"":next.getTeam2Name())) next.setTeam2Name(null);
+                    if (saved.getWinner()!=null && !saved.getWinner().isBlank()) next.setTeam2Name(saved.getWinner());
+                }
+                knockout.save(next);
+            }
+        }
+        return saved;
     }
     @DeleteMapping("/knockout/matches/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
