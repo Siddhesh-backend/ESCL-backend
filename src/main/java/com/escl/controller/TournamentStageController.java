@@ -91,7 +91,9 @@ public class TournamentStageController {
         value.setPosition(request.getPosition()); value.setMatchesPlayed(request.getMatchesPlayed()); value.setWon(request.getWon());
         value.setLost(request.getLost()); value.setTie(request.getTie()); value.setNoResult(request.getNoResult());
         value.setNetRunRate(request.getNetRunRate()); value.setPoints(request.getPoints()); value.setManualOverride(request.isManualOverride());
-        return standings.save(value);
+        standings.save(value);
+        recalculateGroup(value.getGroupId());
+        return standings.findById(id).orElse(value);
     }
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
