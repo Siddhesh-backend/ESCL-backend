@@ -79,7 +79,15 @@ public class TournamentStageController {
     @PutMapping("/teams/{id}")
     public GroupTeamStanding updateGroupTeam(@PathVariable Long id,@RequestBody GroupTeamStanding request) {
         GroupTeamStanding value=standings.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Group team not found"));
-        if (request.getTeamName()!=null && !request.getTeamName().isBlank()) value.setTeamName(request.getTeamName());
+        String previousName=value.getTeamName();
+        if (request.getTeamName()!=null && !request.getTeamName().isBlank()) {
+            value.setTeamName(request.getTeamName());
+            for (GroupStageMatch match : groupMatches.findByGroupId(value.getGroupId())) {
+                if (match.getTeam1Name().equalsIgnoreCase(previousName)) match.setTeam1Name(request.getTeamName());
+                if (match.getTeam2Name().equalsIgnoreCase(previousName)) match.setTeam2Name(request.getTeamName());
+            }
+            groupMatches.saveAll(groupMatches.findByGroupId(value.getGroupId()));
+        }
         value.setPosition(request.getPosition()); value.setMatchesPlayed(request.getMatchesPlayed()); value.setWon(request.getWon());
         value.setLost(request.getLost()); value.setTie(request.getTie()); value.setNoResult(request.getNoResult());
         value.setNetRunRate(request.getNetRunRate()); value.setPoints(request.getPoints()); value.setManualOverride(request.isManualOverride());
@@ -87,7 +95,15 @@ public class TournamentStageController {
     }
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteGroupTeam(@PathVariable Long id) { standings.delete(standings.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Group team not found"))); }
+    public void deleteGroupTeam(@PathVariable Long id) {
+        GroupTeamStanding value=standings.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Group team not found"));
+        Long groupId=value.getGroupId();
+        List<GroupStageMatch> affected=groupMatches.findByGroupId(groupId).stream()
+                .filter(match -> match.getTeam1Name().equalsIgnoreCase(value.getTeamName()) || match.getTeam2Name().equalsIgnoreCase(value.getTeamName())).toList();
+        groupMatches.deleteAll(affected);
+        standings.delete(value);
+        recalculateGroup(groupId);
+    }
 
     @GetMapping("/groups/{groupId}/matches")
     public List<GroupStageMatch> getGroupMatches(@PathVariable Long groupId) {
