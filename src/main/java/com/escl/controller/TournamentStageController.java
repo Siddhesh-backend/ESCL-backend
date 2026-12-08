@@ -74,7 +74,10 @@ public class TournamentStageController {
         if (!groups.existsById(groupId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Group not found");
         if (request.getTeamName()==null || request.getTeamName().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Team name is required");
         if (standings.existsByGroupIdAndTeamNameIgnoreCase(groupId,request.getTeamName())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Team already exists in this group");
-        request.setGroupId(groupId); return standings.save(request);
+        request.setGroupId(groupId);
+        GroupTeamStanding saved=standings.save(request);
+        recalculateGroup(groupId);
+        return standings.findById(saved.getId()).orElse(saved);
     }
     @PutMapping("/teams/{id}")
     public GroupTeamStanding updateGroupTeam(@PathVariable Long id,@RequestBody GroupTeamStanding request) {
