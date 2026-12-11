@@ -21,7 +21,7 @@ public class PointsTableMapper {
         table.setNetRunRate(dto.getNetRunRate());
         table.setPoints(dto.getPoints());
         table.setTableType(dto.getTableType() == null || dto.getTableType().isBlank() ? "OVERALL" : dto.getTableType().toUpperCase());
-        table.setGroupName(dto.getGroupName());
+        table.setGroupName("GROUP".equalsIgnoreCase(table.getTableType()) ? dto.getGroupName() : null);
 
         return table;
     }
