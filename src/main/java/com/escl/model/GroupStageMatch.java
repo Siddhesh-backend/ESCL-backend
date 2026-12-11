@@ -9,6 +9,7 @@ public class GroupStageMatch {
     private Long id;
     @Column(nullable = false) private Long groupId;
     @Column(nullable = false) private String matchTitle;
+    private Long scheduleId;
     @Column(nullable = false) private String team1Name;
     @Column(nullable = false) private String team2Name;
     @Column(nullable = false) private int team1Runs;
@@ -18,6 +19,7 @@ public class GroupStageMatch {
     @Column(nullable = false) private boolean noResult;
     public Long getId(){return id;} public Long getGroupId(){return groupId;} public void setGroupId(Long v){groupId=v;}
     public String getMatchTitle(){return matchTitle;} public void setMatchTitle(String v){matchTitle=v;}
+    public Long getScheduleId(){return scheduleId;} public void setScheduleId(Long v){scheduleId=v;}
     public String getTeam1Name(){return team1Name;} public void setTeam1Name(String v){team1Name=v;}
     public String getTeam2Name(){return team2Name;} public void setTeam2Name(String v){team2Name=v;}
     public int getTeam1Runs(){return team1Runs;} public void setTeam1Runs(int v){team1Runs=v;}
