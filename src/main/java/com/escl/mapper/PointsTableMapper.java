@@ -20,6 +20,8 @@ public class PointsTableMapper {
         table.setNoResult(dto.getNoResult());
         table.setNetRunRate(dto.getNetRunRate());
         table.setPoints(dto.getPoints());
+        table.setTableType(dto.getTableType() == null || dto.getTableType().isBlank() ? "OVERALL" : dto.getTableType().toUpperCase());
+        table.setGroupName(dto.getGroupName());
 
         return table;
     }
@@ -39,6 +41,8 @@ public class PointsTableMapper {
         dto.setNoResult(table.getNoResult());
         dto.setNetRunRate(table.getNetRunRate());
         dto.setPoints(table.getPoints());
+        dto.setTableType(table.getTableType() == null ? "OVERALL" : table.getTableType());
+        dto.setGroupName(table.getGroupName());
 
         return dto;
     }
