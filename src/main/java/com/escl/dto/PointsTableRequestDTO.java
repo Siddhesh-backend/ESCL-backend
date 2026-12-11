@@ -23,4 +23,6 @@ public class PointsTableRequestDTO {
     private int noResult;
     private double netRunRate;
     private int points;
+    private String tableType = "OVERALL";
+    private String groupName;
 }
