@@ -249,13 +249,6 @@ public class SecurityConfig {
 
                         // Tournament Media - Public Access
                         .requestMatchers(HttpMethod.GET, "/tournament-media", "/tournament-media/*").permitAll()
-
-                        // Tournament Stage Points Table
-                        .requestMatchers(HttpMethod.GET, "/tournament-stages/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/tournament-stages/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/tournament-stages/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/tournament-stages/**").hasRole("ADMIN")
-
                         // All remaining APIs
                         .anyRequest().authenticated()
                 );
