@@ -18,4 +18,6 @@ public class PointsTableResponseDTO {
     private int noResult;
     private double netRunRate;
     private int points;
+    private String tableType;
+    private String groupName;
 }
