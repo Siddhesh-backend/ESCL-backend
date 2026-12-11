@@ -35,4 +35,7 @@ public class PointsTable {
     private double netRunRate;
     private int points;
 
+    private String tableType = "OVERALL";
+    private String groupName;
+
 }
