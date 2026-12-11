@@ -16,9 +16,10 @@ public class TournamentStageController {
     private final GroupTeamStandingRepository standings;
     private final KnockoutMatchRepository knockout;
     private final GroupStageMatchRepository groupMatches;
+    private final ScheduleRepository schedules;
     public TournamentStageController(TournamentStageSettingsRepository settings, TournamentGroupRepository groups,
-            GroupTeamStandingRepository standings, KnockoutMatchRepository knockout, GroupStageMatchRepository groupMatches) {
-        this.settings=settings; this.groups=groups; this.standings=standings; this.knockout=knockout; this.groupMatches=groupMatches;
+            GroupTeamStandingRepository standings, KnockoutMatchRepository knockout, GroupStageMatchRepository groupMatches, ScheduleRepository schedules) {
+        this.settings=settings; this.groups=groups; this.standings=standings; this.knockout=knockout; this.groupMatches=groupMatches; this.schedules=schedules;
     }
 
     @GetMapping("/settings")
@@ -135,6 +136,7 @@ public class TournamentStageController {
         value.setTeam2Name(request.getTeam2Name()); value.setTeam1Runs(request.getTeam1Runs());
         value.setTeam2Runs(request.getTeam2Runs()); value.setTeam1Balls(request.getTeam1Balls());
         value.setTeam2Balls(request.getTeam2Balls()); value.setNoResult(request.isNoResult());
+        value.setScheduleId(request.getScheduleId());
         GroupStageMatch saved = groupMatches.save(value);
         recalculateGroup(value.getGroupId());
         return saved;
@@ -152,6 +154,8 @@ public class TournamentStageController {
 
     private void validateGroupMatch(Long groupId, GroupStageMatch match) {
         if (!groups.existsById(groupId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found");
+        if (match.getScheduleId()!=null && !schedules.existsById(match.getScheduleId()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected schedule was not found");
         if (match.getTeam1Name() == null || match.getTeam1Name().isBlank()
                 || match.getTeam2Name() == null || match.getTeam2Name().isBlank()
                 || match.getTeam1Name().equalsIgnoreCase(match.getTeam2Name()))
