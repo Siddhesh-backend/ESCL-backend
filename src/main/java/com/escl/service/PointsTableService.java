@@ -82,6 +82,8 @@ public class PointsTableService {
         table.setNoResult(requestDTO.getNoResult());
         table.setNetRunRate(requestDTO.getNetRunRate());
         table.setPoints(requestDTO.getPoints());
+        table.setTableType(requestDTO.getTableType() == null || requestDTO.getTableType().isBlank() ? "OVERALL" : requestDTO.getTableType().toUpperCase());
+        table.setGroupName("GROUP".equalsIgnoreCase(table.getTableType()) ? requestDTO.getGroupName() : null);
 
         PointsTable updatedTable =
                 pointsTableRepository.save(table);
