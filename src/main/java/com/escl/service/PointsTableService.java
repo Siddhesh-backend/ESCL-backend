@@ -23,9 +23,17 @@ public class PointsTableService {
     public PointsTableResponseDTO savePointsTable(
             PointsTableRequestDTO requestDTO) {
 
-        if (pointsTableRepository.existsBySeasonAndTeamName(
-                requestDTO.getSeason(),
-                requestDTO.getTeamName())) {
+        String tableType = requestDTO.getTableType() == null || requestDTO.getTableType().isBlank()
+                ? "OVERALL" : requestDTO.getTableType().toUpperCase();
+        String groupName = "GROUP".equals(tableType) ? requestDTO.getGroupName() : null;
+
+        boolean alreadyExists = pointsTableRepository.existsBySeasonAndTeamNameAndTableTypeAndGroupName(
+                requestDTO.getSeason(), requestDTO.getTeamName(), tableType, groupName);
+        if ("OVERALL".equals(tableType)) {
+            alreadyExists = alreadyExists || pointsTableRepository
+                    .existsBySeasonAndTeamNameAndTableTypeIsNullAndGroupNameIsNull(requestDTO.getSeason(), requestDTO.getTeamName());
+        }
+        if (alreadyExists) {
 
             throw new PointsTableAlreadyExistsException(
                     "Points Table record already exists");
@@ -79,6 +87,8 @@ public class PointsTableService {
         table.setNoResult(requestDTO.getNoResult());
         table.setNetRunRate(requestDTO.getNetRunRate());
         table.setPoints(requestDTO.getPoints());
+        table.setTableType(requestDTO.getTableType() == null || requestDTO.getTableType().isBlank() ? "OVERALL" : requestDTO.getTableType().toUpperCase());
+        table.setGroupName("GROUP".equalsIgnoreCase(table.getTableType()) ? requestDTO.getGroupName() : null);
 
         PointsTable updatedTable =
                 pointsTableRepository.save(table);

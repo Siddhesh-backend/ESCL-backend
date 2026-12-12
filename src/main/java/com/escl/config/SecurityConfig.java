@@ -249,7 +249,6 @@ public class SecurityConfig {
 
                         // Tournament Media - Public Access
                         .requestMatchers(HttpMethod.GET, "/tournament-media", "/tournament-media/*").permitAll()
-
                         // All remaining APIs
                         .anyRequest().authenticated()
                 );

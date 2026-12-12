@@ -7,5 +7,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface PointsTableRepository extends JpaRepository<PointsTable, Long> {
-    boolean existsBySeasonAndTeamName(String season, String teamName);
+    boolean existsBySeasonAndTeamNameAndTableTypeAndGroupName(String season, String teamName, String tableType, String groupName);
+    boolean existsBySeasonAndTeamNameAndTableTypeIsNullAndGroupNameIsNull(String season, String teamName);
 }
